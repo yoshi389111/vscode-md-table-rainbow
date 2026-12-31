@@ -66,6 +66,7 @@
         "compile": "npm run check-types && npm run lint && node esbuild.mjs",
         "package": "npm run check-types && npm run lint && node esbuild.mjs --production",
         "check-types": "tsc --noEmit",
+        "test": "tsc --outDir out && node out/test/columns.test.js",
         "lint": "eslint src"
     },
     "devDependencies": {

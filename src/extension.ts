@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { getColumns } from "./columns";
 
 export const activate = (context: vscode.ExtensionContext): void => {
   const getConfig = () =>
@@ -87,7 +88,6 @@ export const activate = (context: vscode.ExtensionContext): void => {
 
     const REGEX_LINE = /^([ \t]*>)*[ \t]*\|[^\r\n]*$/;
     const REGEX_LINE_GLOBAL = new RegExp(REGEX_LINE.source, "mg");
-    const REGEX_COLUMN = /\|((\\.)|[^\\|])*(?=\|)/g;
     const findActiveTableStartPosition = (editor: vscode.TextEditor) => {
       for (let lineNo = editor.selection.active.line; 0 <= lineNo; lineNo--) {
         const textLine = editor.document.lineAt(lineNo);
@@ -119,11 +119,9 @@ export const activate = (context: vscode.ExtensionContext): void => {
       : editor.document.positionAt(editor.document.getText().length);
     const cursor = editor.selection.active;
     const textLine = editor.document.lineAt(cursor.line).text;
-    const cursorColumn = textLine.match(REGEX_LINE_GLOBAL)
-      ? Array.from(textLine.matchAll(REGEX_COLUMN)).findIndex(
-          (match) =>
-            match.index! < cursor.character &&
-            cursor.character <= match.index! + match[0].length,
+    const cursorColumn = REGEX_LINE.test(textLine)
+      ? getColumns(textLine).findIndex(
+          ({ start, end }) => start < cursor.character && cursor.character <= end,
         )
       : -1;
     const options: vscode.DecorationOptions[][] = decorationTypes.map(
@@ -132,14 +130,13 @@ export const activate = (context: vscode.ExtensionContext): void => {
     const cursorOpt: vscode.DecorationOptions[] = [];
     Array.from(editor.document.getText().matchAll(REGEX_LINE_GLOBAL)).forEach(
       (matchLine) => {
-        Array.from(matchLine[0].matchAll(REGEX_COLUMN)).forEach(
-          (matchColumn, index) => {
+        getColumns(matchLine[0]).forEach(
+          ({ start, end }, index) => {
             // `match.index` returned by `matchAll()` must exist.
             // ref. https://github.com/microsoft/TypeScript/issues/36788
-            const startPos = matchLine.index! + matchColumn.index!;
             const range = new vscode.Range(
-              editor.document.positionAt(startPos),
-              editor.document.positionAt(startPos + matchColumn[0].length),
+              editor.document.positionAt(matchLine.index! + start),
+              editor.document.positionAt(matchLine.index! + end),
             );
             if (
               isCursorColorEnabled &&
